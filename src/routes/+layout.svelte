@@ -4,9 +4,11 @@
 	import { page, updated } from '$app/stores';
 	import { sidebarOpen, sidebarCollapsed } from '$lib/stores/ui.js';
 	import type { Options } from '$lib/types/index.js';
+	import { startLiveUpdates } from '$lib/utils/liveUpdates.js';
 
 	interface LayoutData {
 		options?: Options;
+		dataVersion?: string;
 	}
 
 	let { data } = $props<{ data: LayoutData }>();
@@ -15,6 +17,7 @@
 		if (data.options?.sidebar_collapsed_by_default !== undefined) {
 			sidebarCollapsed.set(data.options.sidebar_collapsed_by_default);
 		}
+		return startLiveUpdates(data.dataVersion);
 	});
 
 	const navItems = [
