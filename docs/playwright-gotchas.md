@@ -40,6 +40,8 @@ await browser.close();
 
 ## Selectores y visibilidad
 
+**Nombre de receta en la lista de Recetas:** `getByRole('button', { name: 'Lentejas', exact: true })` no sirve: la miniatura también es un botón con `alt` igual al nombre. Usar `page.locator('button.text-lg', { hasText: 'Lentejas' })`.
+
 **Selector `.overflow-auto` atrapa `<main>` antes que el div Svelte.** Usar:
 ```js
 [...document.querySelectorAll('.overflow-auto')].find(e => e.tagName === 'DIV')

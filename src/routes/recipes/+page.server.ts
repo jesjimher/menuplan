@@ -1,13 +1,15 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions } from './$types.js';
 import { getDb } from '$lib/db/index.js';
-import { getAllRecipes, getAllTags, createRecipe, updateRecipe, deleteRecipe, importPlantoeatRecipes } from '$lib/server/recipes.js';
+import { getAllRecipes, getAllTags, createRecipe, updateRecipe, deleteRecipe, importPlantoeatRecipes, isMealieRecipe } from '$lib/server/recipes.js';
+import { getMealieStatus, runMealieSync } from '$lib/server/mealie.js';
 import { parseTags } from '$lib/utils/parseTags.js';
 
 export function load() {
 	return {
-		recipes: getAllRecipes(),
-		allTags: getAllTags()
+		recipes: getAllRecipes(true),
+		allTags: getAllTags(),
+		mealieEnabled: !!getMealieStatus().url
 	};
 }
 
@@ -41,6 +43,7 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const id = parseInt(fd.get('id')?.toString() ?? '');
 		if (!id) return fail(400, { error: 'ID inválido' });
+		if (isMealieRecipe(id)) return fail(409, { error: 'Esta receta se gestiona en Mealie: bórrala allí' });
 		deleteRecipe(id);
 	},
 	import: async ({ request }) => {
@@ -49,6 +52,13 @@ export const actions: Actions = {
 		if (!text) return fail(400, { error: 'No hay texto para importar' });
 		const imported = importPlantoeatRecipes(text);
 		return { importedCount: imported.length };
+	},
+	mealieSync: async () => {
+		try {
+			return { mealieResult: await runMealieSync() };
+		} catch (e) {
+			return fail(502, { error: e instanceof Error ? e.message : 'Error al sincronizar con Mealie' });
+		}
 	},
 	bulkTag: async ({ request }) => {
 		const fd = await request.formData();
@@ -72,7 +82,8 @@ export const actions: Actions = {
 		const ids = fd.get('ids')?.toString().split(',').map(Number).filter(Boolean);
 		if (!ids?.length) return fail(400, { error: 'Datos incompletos' });
 		getDb().transaction(() => {
-			for (const id of ids) deleteRecipe(id);
+			// Las de Mealie se borran allí (si no, volverían en la siguiente sincronización)
+			for (const id of ids) if (!isMealieRecipe(id)) deleteRecipe(id);
 		})();
 	}
 };

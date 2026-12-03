@@ -1,5 +1,5 @@
 import { json, error } from '@sveltejs/kit';
-import { getRecipeById, updateRecipe, deleteRecipe } from '$lib/server/recipes.js';
+import { getRecipeById, updateRecipe, deleteRecipe, isMealieRecipe } from '$lib/server/recipes.js';
 import { parseBody } from '$lib/utils/parseBody.js';
 import { updateRecipeBodySchema } from '$lib/schemas/index.js';
 
@@ -17,6 +17,8 @@ export async function PUT({ params, request }) {
 }
 
 export async function DELETE({ params }) {
-	deleteRecipe(parseInt(params.id));
+	const id = parseInt(params.id);
+	if (isMealieRecipe(id)) throw error(409, 'Esta receta se gestiona en Mealie: bórrala allí');
+	deleteRecipe(id);
 	return json({ ok: true });
 }

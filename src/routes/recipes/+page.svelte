@@ -8,8 +8,11 @@
 	import RecipeEditModal from '$lib/components/RecipeEditModal.svelte';
 	import { sidebarOpen } from '$lib/stores/ui.js';
 	import { parseTags } from '$lib/utils/parseTags.js';
+	import { formatMealieResult } from '$lib/utils/mealieSummary.js';
 
 	let { data } = $props();
+	let mealieSyncing = $state(false);
+	let mealieMessage = $state<{ ok: boolean; text: string } | null>(null);
 	let recipes = $derived(data.recipes);
 	let allTags = $derived(data.allTags);
 
@@ -126,6 +129,32 @@
 				<p class="text-xs mt-0.5" style="color: var(--text-secondary);">{recipes.length} recetas en tu colección</p>
 			</div>
 			<div class="flex gap-2 shrink-0">
+				{#if data.mealieEnabled}
+					<form method="POST" action="?/mealieSync" class="contents"
+						use:enhance={() => {
+							mealieSyncing = true;
+							mealieMessage = null;
+							return async ({ result, update }) => {
+								mealieSyncing = false;
+								if (result.type === 'success' && result.data?.mealieResult) {
+									mealieMessage = { ok: true, text: formatMealieResult(result.data.mealieResult as never) };
+								} else if (result.type === 'failure') {
+									mealieMessage = { ok: false, text: String(result.data?.error ?? 'Error al sincronizar con Mealie') };
+								}
+								await update();
+							};
+						}}>
+						<button type="submit" disabled={mealieSyncing}
+							class="p-2 sm:px-4 sm:py-2 rounded-lg transition-colors disabled:opacity-50"
+							style="color: var(--text); border: 1px solid var(--surface-container-highest);"
+							title="Traer ahora los cambios de Mealie">
+							<svg class="sm:hidden w-5 h-5 {mealieSyncing ? 'animate-spin' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+							</svg>
+							<span class="hidden sm:inline text-sm font-medium">{mealieSyncing ? 'Sincronizando…' : 'Mealie'}</span>
+						</button>
+					</form>
+				{/if}
 				<button on:click={() => showImport = !showImport}
 					class="p-2 sm:px-4 sm:py-2 rounded-lg transition-colors"
 					style="color: var(--text); border: 1px solid var(--surface-container-highest);"
@@ -263,6 +292,14 @@
 
 	<div class="max-w-4xl mx-auto px-4 sm:px-6 py-4">
 
+		{#if mealieMessage}
+			<div class="mb-4 px-4 py-2.5 rounded-xl text-sm flex items-start gap-2"
+				style="background: var(--surface); border: 1px solid var(--border); color: {mealieMessage.ok ? 'var(--text)' : 'var(--error)'};">
+				<span class="flex-1">{mealieMessage.text}</span>
+				<button type="button" on:click={() => mealieMessage = null} style="color: var(--text-muted);" aria-label="Cerrar">&times;</button>
+			</div>
+		{/if}
+
 		<!-- Panel de importación -->
 		{#if showImport}
 			<form method="POST" action="?/import"
@@ -319,7 +356,18 @@
 					<div class="flex-1 min-w-0">
 						<button on:click={() => startEdit(recipe)}
 							class="text-lg font-semibold leading-snug text-left hover:underline cursor-pointer bg-transparent p-0 border-0"
-							style="font-family: 'Epilogue', sans-serif; color: var(--text);">{recipe.name}</button>
+							style="font-family: 'Epilogue', sans-serif; color: {recipe.archived ? 'var(--text-muted)' : 'var(--text)'};">{recipe.name}</button>
+						{#if recipe.mealie_id}
+							<a href={recipe.mealie_url} target="_blank" rel="noopener noreferrer"
+								class="ml-1 align-middle text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded"
+								style="background: var(--surface-container); color: var(--text-secondary);"
+								title="Receta de Mealie: se edita allí">Mealie ↗</a>
+						{/if}
+						{#if recipe.archived}
+							<span class="ml-1 align-middle text-[10px] uppercase tracking-wide font-semibold px-1.5 py-0.5 rounded"
+								style="background: var(--surface-container); color: var(--error);"
+								title="Ya no está en Mealie (o perdió el tag comida/cena/acompañamiento). Se conserva porque se usa en alguna semana o programación, pero no se ofrece para planificar.">Archivada</span>
+						{/if}
 						{#if recipe.description}
 							<p class="text-sm mt-0.5 line-clamp-2 leading-relaxed" style="color: var(--text-secondary);">{recipe.description}</p>
 						{/if}
@@ -341,6 +389,7 @@
 						{/if}
 					</div>
 					<div class="flex gap-1 shrink-0 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
+						{#if !recipe.mealie_id}
 						<form method="POST" action="?/delete"
 							use:enhance={({ cancel }) => {
 								if (!confirm('¿Eliminar esta receta?')) { cancel(); return; }
@@ -357,6 +406,7 @@
 								</svg>
 							</button>
 						</form>
+						{/if}
 					</div>
 				</div>
 			{:else}

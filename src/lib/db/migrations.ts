@@ -367,6 +367,19 @@ const MIGRATIONS: Migration[] = [
 		name: 'independent_accompaniments',
 		// Los acompañamientos dejan de colgar de un plato: todos son de la comida
 		up: (db) => migrateIndependentAccompaniments(db)
+	},
+	{
+		version: 21,
+		name: 'recipes_mealie_sync',
+		// Recetas sincronizadas desde Mealie (mealie_id no nulo) y recetas archivadas
+		up: (db) => {
+			addColumnIfMissing(db, 'recipes', 'mealie_id', 'TEXT DEFAULT NULL');
+			addColumnIfMissing(db, 'recipes', 'mealie_url', 'TEXT DEFAULT NULL');
+			addColumnIfMissing(db, 'recipes', 'mealie_updated_at', 'TEXT DEFAULT NULL');
+			addColumnIfMissing(db, 'recipes', 'mealie_image', 'TEXT DEFAULT NULL');
+			addColumnIfMissing(db, 'recipes', 'archived', 'INTEGER NOT NULL DEFAULT 0');
+			if (tableExists(db, 'recipes')) db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_recipes_mealie_id ON recipes(mealie_id)');
+		}
 	}
 ];
 

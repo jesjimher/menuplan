@@ -18,6 +18,8 @@
 
 	let form = $state({ name: '', description: '', tags: '', min_days: -1 });
 	let saving = $state(false);
+	// Las recetas de Mealie se editan allí: aquí solo los días mínimos
+	let fromMealie = $derived(!!recipe?.mealie_id);
 
 	// Image picker state
 	let showImageSearch = $state(false);
@@ -81,12 +83,14 @@
 			let savedId: number;
 			let savedRecipe: Recipe;
 
-			const body = {
-				name: form.name,
-				description: form.description,
-				tags: form.tags,
-				min_days: form.min_days,
-			};
+			const body = fromMealie
+				? { name: form.name, min_days: form.min_days }
+				: {
+					name: form.name,
+					description: form.description,
+					tags: form.tags,
+					min_days: form.min_days,
+				};
 
 			if (recipe) {
 				const res = await fetch(`/api/recipes/${recipe.id}`, {
@@ -149,6 +153,34 @@
 
 			<div class="modal-body">
 				<div class="grid gap-3">
+					{#if fromMealie}
+						<div class="flex items-start gap-3">
+							{#if recipe?.image_type}
+								<img src="/api/recipes/{recipe.id}/image" alt="" class="w-24 h-16 object-cover rounded-lg shrink-0" style="border: 1px solid var(--border);" />
+							{/if}
+							<div class="min-w-0">
+								<p class="text-base font-semibold" style="color: var(--text);">{form.name}</p>
+								<p class="text-xs mt-0.5" style="color: var(--text-muted);">
+									Receta de Mealie: nombre, descripción, tags e imagen se editan allí.
+									{#if recipe?.mealie_url}<a href={recipe.mealie_url} target="_blank" rel="noopener noreferrer" class="underline" style="color: var(--primary);">Abrir en Mealie ↗</a>{/if}
+								</p>
+								{#if recipe?.archived}
+									<p class="text-xs mt-1" style="color: var(--error);">Archivada: ya no está en Mealie con tag de uso, así que no se ofrece para planificar.</p>
+								{/if}
+							</div>
+						</div>
+						{#if form.tags}
+							<div class="flex flex-wrap gap-1">
+								{#each form.tags.split(',') as tag}
+									<span class="text-xs px-2 py-0.5 rounded-full font-medium" style="background: var(--surface-container); color: var(--text);">{tag.trim()}</span>
+								{/each}
+							</div>
+						{/if}
+						{#if form.description}
+							<div class="px-3 py-2.5 rounded-lg text-sm whitespace-pre-line max-h-72 overflow-y-auto"
+								style="border: 1px solid var(--border); color: var(--text); background: var(--surface-container);">{form.description}</div>
+						{/if}
+					{:else}
 					<input
 						type="text"
 						placeholder="Nombre *"
@@ -163,6 +195,7 @@
 						style="border: 1px solid var(--border); color: var(--text);"
 					></textarea>
 					<TagBadgeInput bind:value={form.tags} tags={allTags} showAll placeholder="Buscar o crear tag…" />
+					{/if}
 					<div>
 						<label class="block text-xs font-medium uppercase tracking-wide mb-1" style="color: var(--text-secondary);">
 							Días mínimos entre ocurrencias
@@ -178,6 +211,7 @@
 					</div>
 
 					<!-- Imagen -->
+					{#if !fromMealie}
 					<div>
 						<label class="block text-xs font-medium uppercase tracking-wide mb-2" style="color: var(--text-secondary);">Imagen</label>
 						<div class="flex items-start gap-3">
@@ -242,6 +276,7 @@
 							</div>
 						{/if}
 					</div>
+					{/if}
 				</div>
 			</div>
 

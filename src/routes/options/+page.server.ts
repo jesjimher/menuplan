@@ -1,9 +1,11 @@
 import { fail } from '@sveltejs/kit';
 import { getOptions, setOptions } from '$lib/server/options.js';
+import { getMealieStatus, setMealieConfig, runMealieSync } from '$lib/server/mealie.js';
 
 export function load() {
 	return {
-		options: getOptions()
+		options: getOptions(),
+		mealie: getMealieStatus()
 	};
 }
 
@@ -23,5 +25,28 @@ export const actions = {
 		}
 		setOptions(values);
 		return { saved: true };
+	},
+	saveMealie: async ({ request }) => {
+		const fd = await request.formData();
+		try {
+			setMealieConfig(fd.get('mealie_url')?.toString() ?? '', fd.get('mealie_token')?.toString() ?? null);
+		} catch (e) {
+			return fail(400, { mealieError: e instanceof Error ? e.message : 'Configuración no válida' });
+		}
+		if (!getMealieStatus().url) return { mealieSaved: true };
+		// Probar la conexión sincronizando ya
+		try {
+			const result = await runMealieSync();
+			return { mealieSaved: true, mealieResult: result };
+		} catch (e) {
+			return fail(502, { mealieError: e instanceof Error ? e.message : 'Error al sincronizar con Mealie' });
+		}
+	},
+	syncMealie: async () => {
+		try {
+			return { mealieResult: await runMealieSync() };
+		} catch (e) {
+			return fail(502, { mealieError: e instanceof Error ? e.message : 'Error al sincronizar con Mealie' });
+		}
 	}
 };

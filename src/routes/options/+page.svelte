@@ -2,10 +2,33 @@
 	import { enhance } from '$app/forms';
 	import type { Options } from '$lib/types/index.js';
 	import { sidebarOpen } from '$lib/stores/ui.js';
+	import { formatMealieResult } from '$lib/utils/mealieSummary.js';
 
-	let { data } = $props();
+	let { data, form } = $props();
 	let options: Options = $state({ ...data.options });
 	let saved = $state(false);
+
+	let mealie = $derived(data.mealie);
+	let mealieUrl = $state(data.mealie.url);
+	let mealieToken = $state('');
+	let mealieBusy = $state(false);
+	let mealieMessage = $derived(
+		form && 'mealieError' in form && form.mealieError ? { ok: false, text: String(form.mealieError) }
+		: form && 'mealieResult' in form && form.mealieResult ? { ok: true, text: formatMealieResult(form.mealieResult) }
+		: form && 'mealieSaved' in form ? { ok: true, text: 'Integración con Mealie desactivada.' }
+		: null
+	);
+
+	const fmtDate = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+
+	const mealieEnhance = () => {
+		mealieBusy = true;
+		return async ({ update }: { update: (opts?: { reset?: boolean }) => Promise<void> }) => {
+			mealieBusy = false;
+			mealieToken = '';
+			await update({ reset: false });
+		};
+	};
 </script>
 
 <div class="min-h-full" style="background: var(--bg);">
@@ -98,5 +121,56 @@
 				</button>
 			</div>
 		</form>
+
+		<!-- Mealie -->
+		<div class="mt-6 rounded-2xl shadow-sm overflow-hidden" style="background: var(--surface); border: 1px solid var(--border);">
+			<form method="POST" action="?/saveMealie" use:enhance={mealieEnhance}>
+				<div class="px-5 py-4">
+					<h2 class="text-base font-semibold mb-0.5" style="font-family: 'Epilogue', sans-serif; color: var(--text);">Recetas de Mealie</h2>
+					<p class="text-xs mb-3" style="color: var(--text-muted);">
+						Se importan las recetas de Mealie con tag comida, cena o acompañamiento, y se actualizan cada 15 minutos.
+						Se editan en Mealie; aquí solo los días mínimos. Deja la URL vacía para desactivarlo.
+					</p>
+					<label class="block text-sm font-medium mb-1" style="color: var(--text);" for="mealie_url">URL de Mealie</label>
+					<input id="mealie_url" type="url" name="mealie_url" bind:value={mealieUrl} placeholder="https://mealie.ejemplo.com"
+						class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none mb-3"
+						style="border: 1px solid var(--border); color: var(--text);" />
+					<label class="block text-sm font-medium mb-1" style="color: var(--text);" for="mealie_token">Token de API</label>
+					<p class="text-xs mb-1.5" style="color: var(--text-muted);">
+						En Mealie: Perfil → Tokens de API.
+						{#if mealie.hasToken}Ya hay uno guardado; déjalo vacío para conservarlo.{/if}
+					</p>
+					<input id="mealie_token" type="password" name="mealie_token" bind:value={mealieToken} autocomplete="off"
+						placeholder={mealie.hasToken ? '••••••••' : ''}
+						class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none"
+						style="border: 1px solid var(--border); color: var(--text);" />
+
+					{#if mealieMessage}
+						<p class="text-xs mt-3" style="color: {mealieMessage.ok ? 'var(--success)' : 'var(--error)'};">{mealieMessage.text}</p>
+					{:else if mealie.lastSync}
+						<p class="text-xs mt-3" style="color: var(--text-muted);">
+							Última sincronización: {fmtDate(mealie.lastSync)}{#if mealie.lastResult}. {formatMealieResult(mealie.lastResult)}{/if}
+						</p>
+					{/if}
+					{#if !mealieMessage && mealie.lastError}
+						<p class="text-xs mt-1" style="color: var(--error);">Último error: {mealie.lastError}</p>
+					{/if}
+				</div>
+				<div class="px-5 py-4 flex gap-2" style="background: var(--surface-container); border-top: 1px solid var(--border);">
+					<button type="submit" disabled={mealieBusy}
+						class="flex-1 px-4 py-2.5 font-medium rounded-lg text-sm transition-colors disabled:opacity-50"
+						style="background: var(--primary); color: white;">
+						{mealieBusy ? 'Sincronizando…' : 'Guardar y sincronizar'}
+					</button>
+					{#if mealie.url && mealie.hasToken}
+						<button type="submit" formaction="?/syncMealie" disabled={mealieBusy}
+							class="px-4 py-2.5 font-medium rounded-lg text-sm transition-colors disabled:opacity-50"
+							style="border: 1px solid var(--border); color: var(--text);">
+							Sincronizar ahora
+						</button>
+					{/if}
+				</div>
+			</form>
+		</div>
 	</div>
 </div>

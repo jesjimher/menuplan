@@ -9,7 +9,7 @@ export function load({ url }) {
 	return {
 		weekKey,
 		weekData: getWeekData(weekKey),
-		recipes: getAllRecipes(),
+		recipes: getAllRecipes(true),
 		rules: getAllRules(),
 		allTags: getAllTags(),
 		schedulesPerMeal: getSchedulesPerMeal()

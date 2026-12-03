@@ -1,6 +1,12 @@
-import type { Handle, HandleServerError } from '@sveltejs/kit';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit';
 import { consolidateSchedules } from '$lib/server/scheduleFreeze.js';
 import { bumpVersion, VERSION_HEADER } from '$lib/server/changes.js';
+import { startMealieAutoSync } from '$lib/server/mealie.js';
+
+// Sincronización periódica de recetas desde Mealie (no hace nada si no está configurado)
+export const init: ServerInit = () => {
+	startMealieAutoSync();
+};
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 

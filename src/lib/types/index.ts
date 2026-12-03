@@ -9,6 +9,12 @@ export interface Recipe {
 	min_days: number;
 	image_type: string | null;
 	created_at: string;
+	/** UUID de la receta en Mealie; si no es nulo, nombre, descripción, tags e imagen vienen de allí. */
+	mealie_id?: string | null;
+	/** Enlace a la receta en la web de Mealie. */
+	mealie_url?: string | null;
+	/** 1 = ya no está en Mealie pero se usa en menuplan: no se ofrece para planificar. */
+	archived?: number;
 }
 
 export interface Person {
@@ -152,4 +158,23 @@ export interface RuleViolation {
 	message: string;
 	/** Personas que incumplen la regla; vacío = sin personas dadas de alta (cuenta global). */
 	people: number[];
+}
+
+export interface MealieSyncResult {
+	added: number;
+	updated: number;
+	linked: string[];
+	archived: string[];
+	deleted: number;
+	unarchived: number;
+	errors: string[];
+}
+
+export interface MealieStatus {
+	url: string;
+	hasToken: boolean;
+	lastSync: string | null;
+	lastResult: MealieSyncResult | null;
+	lastError: string | null;
+	running: boolean;
 }

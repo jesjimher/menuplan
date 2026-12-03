@@ -5,15 +5,26 @@ import { getWeekKey, getWeekDates, MS_PER_DAY } from '$lib/utils/dates.js';
 import { parseTags } from '$lib/utils/parseTags.js';
 import { getWeekData } from './weekplan.js';
 
-const RECIPE_COLS = 'id, name, description, tags, min_days, image_type, created_at';
+const RECIPE_COLS = 'id, name, description, tags, min_days, image_type, created_at, mealie_id, mealie_url, archived';
+// Las mismas columnas con alias de tabla `r.`, para las consultas con JOIN
+const R_COLS = RECIPE_COLS.split(', ').map(c => `r.${c}`).join(', ');
+/** Campos que se pueden editar en menuplan en una receta de Mealie (el resto viene de Mealie). */
+const MEALIE_EDITABLE = ['min_days'];
 const DEFAULT_TOP_FOR_SLOT_LIMIT = 3;
 const DEFAULT_TOP_OVERALL_LIMIT = 20;
 const DEFAULT_RECENT_LIMIT = 20;
 const DEFAULT_SEARCH_LIMIT = 50;
 
-export function getAllRecipes(): Recipe[] {
+/** Recetas por nombre. Las archivadas (borradas de Mealie pero en uso) solo con `includeArchived`. */
+export function getAllRecipes(includeArchived = false): Recipe[] {
 	const db = getDb();
-	return db.prepare(`SELECT ${RECIPE_COLS} FROM recipes ORDER BY name ASC`).all() as Recipe[];
+	const where = includeArchived ? '' : 'WHERE archived = 0';
+	return db.prepare(`SELECT ${RECIPE_COLS} FROM recipes ${where} ORDER BY name ASC`).all() as Recipe[];
+}
+
+/** Las recetas de Mealie solo se pueden cambiar allí (salvo los días mínimos). */
+export function isMealieRecipe(id: number): boolean {
+	return !!getRecipeById(id)?.mealie_id;
 }
 
 export function getRecipeById(id: number): Recipe | undefined {
@@ -47,7 +58,8 @@ export function createRecipe(data: Omit<Recipe, 'id' | 'created_at' | 'image_typ
 }
 
 export function updateRecipe(id: number, data: Partial<Omit<Recipe, 'id' | 'created_at'>>): Recipe | undefined {
-	buildSafeUpdate('recipes', id, data as Record<string, unknown>, ['name', 'description', 'tags', 'min_days']);
+	const allowed = isMealieRecipe(id) ? MEALIE_EDITABLE : ['name', 'description', 'tags', 'min_days'];
+	buildSafeUpdate('recipes', id, data as Record<string, unknown>, allowed);
 	return getRecipeById(id);
 }
 
@@ -58,7 +70,7 @@ export function deleteRecipe(id: number): void {
 
 export function searchRecipes(q: string, mealType?: string): Recipe[] {
 	const db = getDb();
-	let query = `SELECT ${RECIPE_COLS} FROM recipes WHERE 1=1`;
+	let query = `SELECT ${RECIPE_COLS} FROM recipes WHERE archived = 0`;
 	const params: string[] = [];
 
 	if (q) {
@@ -78,7 +90,7 @@ export function searchRecipes(q: string, mealType?: string): Recipe[] {
 
 export function getAllTags(): string[] {
 	const db = getDb();
-	const rows = db.prepare("SELECT tags FROM recipes WHERE tags != ''").all() as { tags: string }[];
+	const rows = db.prepare("SELECT tags FROM recipes WHERE tags != '' AND archived = 0").all() as { tags: string }[];
 	const tagSet = new Set<string>();
 	for (const row of rows) {
 		parseTags(row.tags).forEach(t => tagSet.add(t));
@@ -94,10 +106,10 @@ export const slotRecipeTag = (mealType: string, isAcc: number) => isAcc ? 'acomp
 export function getTopRecipesForSlot(weekday: number, mealType: string, limit = DEFAULT_TOP_FOR_SLOT_LIMIT, isAcc = 0): Recipe[] {
 	const db = getDb();
 	return db.prepare(`
-		SELECT r.id, r.name, r.description, r.tags, r.min_days, r.image_type, r.created_at, COUNT(*) as freq
+		SELECT ${R_COLS}, COUNT(*) as freq
 		FROM week_plans wp
 		JOIN recipes r ON r.id = wp.recipe_id
-		WHERE wp.weekday = ? AND wp.meal_type = ? AND wp.is_accompaniment = ?
+		WHERE wp.weekday = ? AND wp.meal_type = ? AND wp.is_accompaniment = ? AND r.archived = 0
 			AND (? = 0 OR (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%'))
 		GROUP BY r.id
 		ORDER BY freq DESC
@@ -108,10 +120,10 @@ export function getTopRecipesForSlot(weekday: number, mealType: string, limit = 
 export function getTopRecipesOverall(mealType: string, limit = DEFAULT_TOP_OVERALL_LIMIT, isAcc = 0): (Recipe & { freq: number })[] {
 	const db = getDb();
 	return db.prepare(`
-		SELECT r.id, r.name, r.description, r.tags, r.min_days, r.image_type, r.created_at, COUNT(*) as freq
+		SELECT ${R_COLS}, COUNT(*) as freq
 		FROM week_plans wp
 		JOIN recipes r ON r.id = wp.recipe_id
-		WHERE wp.meal_type = ? AND wp.is_accompaniment = ?
+		WHERE wp.meal_type = ? AND wp.is_accompaniment = ? AND r.archived = 0
 			AND (? = 0 OR (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%'))
 		GROUP BY r.id
 		ORDER BY freq DESC
@@ -122,14 +134,13 @@ export function getTopRecipesOverall(mealType: string, limit = DEFAULT_TOP_OVERA
 export function getRecentRecipesForSlot(weekday: number, mealType: string, limit = DEFAULT_RECENT_LIMIT, isAcc = 0): (Recipe & { last_week: string | null })[] {
 	const db = getDb();
 	return db.prepare(`
-		SELECT r.id, r.name, r.description, r.tags, r.min_days, r.image_type, r.created_at,
-		       MAX(wp.week_key) as last_week
+		SELECT ${R_COLS}, MAX(wp.week_key) as last_week
 		FROM recipes r
 		LEFT JOIN week_plans wp ON wp.recipe_id = r.id
 		                       AND wp.weekday = ?
 		                       AND wp.meal_type = ?
 		                       AND wp.is_accompaniment = ?
-		WHERE (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%')
+		WHERE r.archived = 0 AND (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%')
 		GROUP BY r.id
 		HAVING last_week IS NOT NULL
 		ORDER BY last_week DESC
@@ -140,10 +151,10 @@ export function getRecentRecipesForSlot(weekday: number, mealType: string, limit
 export function getOldestPlannedRecipes(mealType: string, limit = DEFAULT_RECENT_LIMIT, isAcc = 0): (Recipe & { last_week: string | null })[] {
 	const db = getDb();
 	return db.prepare(`
-		SELECT r.id, r.name, r.description, r.tags, r.min_days, r.image_type, r.created_at, MAX(wp.week_key) as last_week
+		SELECT ${R_COLS}, MAX(wp.week_key) as last_week
 		FROM recipes r
 		LEFT JOIN week_plans wp ON wp.recipe_id = r.id AND wp.meal_type = ? AND wp.is_accompaniment = ?
-		WHERE (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%')
+		WHERE r.archived = 0 AND (',' || REPLACE(LOWER(r.tags), ', ', ',') || ',' LIKE '%,' || LOWER(?) || ',%')
 		GROUP BY r.id
 		ORDER BY last_week ASC NULLS FIRST
 		LIMIT ?
@@ -254,7 +265,7 @@ export function importPlantoeatRecipes(text: string): Recipe[] {
 
 /** Exporta todas las recetas en formato Plantoeat, reimportable con importPlantoeatRecipes. */
 export function exportPlantoeatRecipes(): string {
-	return getAllRecipes().map(r => {
+	return getAllRecipes(true).map(r => {
 		const lines = [`Title: ${r.name.replace(/\s*\n\s*/g, ' ').trim()}`];
 		const tags = parseTags(r.tags);
 		if (tags.length) lines.push(`Tags: ${tags.join(' ^ ')}`);

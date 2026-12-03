@@ -14,7 +14,13 @@ CREATE TABLE IF NOT EXISTS recipes (
     min_days    INTEGER NOT NULL DEFAULT -1,
     image_data  BLOB    DEFAULT NULL,
     image_type  TEXT    DEFAULT NULL,
-    created_at  TEXT    NOT NULL DEFAULT (datetime('now'))
+    created_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+    -- Recetas de Mealie (migración 21): mealie_id no nulo = gestionada en Mealie
+    mealie_id         TEXT    DEFAULT NULL,
+    mealie_url        TEXT    DEFAULT NULL,
+    mealie_updated_at TEXT    DEFAULT NULL,
+    mealie_image      TEXT    DEFAULT NULL,
+    archived          INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS rules (

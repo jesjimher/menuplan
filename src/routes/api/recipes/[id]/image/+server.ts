@@ -1,14 +1,12 @@
 import { createHash } from 'node:crypto';
 import { error } from '@sveltejs/kit';
-import sharp from 'sharp';
-import { getRecipeImageData, setRecipeImage, clearRecipeImage } from '$lib/server/recipes.js';
+import { getRecipeImageData, setRecipeImage, clearRecipeImage, isMealieRecipe } from '$lib/server/recipes.js';
+import { toStoredRecipeImage } from '$lib/server/recipeImage.js';
 import { validateImageUrl } from '$lib/utils/validateImageUrl.js';
 import type { RequestHandler } from './$types.js';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
 const FETCH_TIMEOUT_MS = 10_000;
-const MAX_IMAGE_DIMENSION = 800;
-const WEBP_QUALITY = 80;
 
 function parseRecipeId(raw: string): number {
 	const id = parseInt(raw);
@@ -30,6 +28,7 @@ export const GET: RequestHandler = async ({ params, request }) => {
 };
 
 export const POST: RequestHandler = async ({ params, request }) => {
+	if (isMealieRecipe(parseRecipeId(params.id))) throw error(409, 'La imagen de esta receta se gestiona en Mealie');
 	const { url } = await request.json() as { url: string };
 	if (!url) throw error(400, 'Falta el campo url');
 
@@ -76,15 +75,9 @@ export const POST: RequestHandler = async ({ params, request }) => {
 	}
 	const buffer = Buffer.concat(chunks);
 
-	// Redimensionar y recomprimir: las recetas se muestran como miniaturas,
-	// no tiene sentido guardar el original completo en la BD.
 	let processed: Buffer;
 	try {
-		processed = await sharp(buffer)
-			.rotate() // respeta la orientación EXIF
-			.resize({ width: MAX_IMAGE_DIMENSION, height: MAX_IMAGE_DIMENSION, fit: 'inside', withoutEnlargement: true })
-			.webp({ quality: WEBP_QUALITY })
-			.toBuffer();
+		processed = await toStoredRecipeImage(buffer);
 	} catch {
 		throw error(400, 'La imagen descargada no es válida');
 	}
@@ -94,6 +87,7 @@ export const POST: RequestHandler = async ({ params, request }) => {
 };
 
 export const DELETE: RequestHandler = async ({ params }) => {
+	if (isMealieRecipe(parseRecipeId(params.id))) throw error(409, 'La imagen de esta receta se gestiona en Mealie');
 	clearRecipeImage(parseRecipeId(params.id));
 	return new Response(null, { status: 204 });
 };
