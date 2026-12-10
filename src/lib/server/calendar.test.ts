@@ -30,7 +30,7 @@ describe('token del calendario', () => {
 });
 
 describe('buildCalendarIcs', () => {
-	it('un evento por receta a la hora fija de su comida, con para quién es', () => {
+	it('un evento por receta a la hora fija de su comida (acompañamientos media hora después), con para quién es', () => {
 		const ana = createPerson('Ana');
 		createPerson('Luis');
 		const lentejas = seedRecipe('Lentejas, con chorizo', 'comida');
@@ -57,7 +57,8 @@ describe('buildCalendarIcs', () => {
 			'Tortilla'
 		]);
 		expect(evs[0]).toContain(`UID:${WEEK}-4-comida-${lentejasSlot}@menuplan`);
-		for (const e of evs.slice(0, 3)) expect(e).toContain('DTSTART;TZID=Europe/Madrid:20261210T140000');
+		for (const e of evs.slice(0, 2)) expect(e).toContain('DTSTART;TZID=Europe/Madrid:20261210T140000');
+		expect(evs[2]).toContain('DTSTART;TZID=Europe/Madrid:20261210T143000');
 		expect(evs[3]).toContain('DTSTART;TZID=Europe/Madrid:20261210T210000');
 		expect(evs[3]).toContain('DESCRIPTION:Sobras');
 	});

@@ -25,9 +25,10 @@ const FEED_NAMES: Record<CalendarFeed, string> = {
 export const CALENDAR_WEEKS_BEFORE = 4;
 export const CALENDAR_WEEKS_AFTER = 8;
 
-/** Hora fija (local de Madrid) y duración de cada comida. */
+/** Hora fija (local de Madrid) y duración de cada comida. Los acompañamientos van justo detrás de los platos. */
 const MEAL_HOURS: Record<MealType, number> = { comida: 14, cena: 21 };
 const MEAL_DURATION = 'PT30M';
+const ACC_MINUTES = 30;
 const TZID = 'Europe/Madrid';
 
 function getStoredToken(): string | null {
@@ -136,7 +137,7 @@ function peopleLabel(slot: SlotData, names: Map<number, string>): string {
 
 /**
  * Eventos de una semana: uno por receta (plato o acompañamiento) de cada comida no desactivada,
- * a la hora de esa comida. El título no dice si es comida o cena: lo dice la hora.
+ * a la hora de esa comida (los acompañamientos, media hora después). El título no dice si es comida o cena: lo dice la hora.
  */
 function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: string): string[][] {
 	const names = new Map(week.people.map(p => [p.id, p.name]));
@@ -147,7 +148,7 @@ function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: s
 		for (const meal of ['comida', 'cena'] as MealType[]) {
 			const cfg = week.configs[day][meal];
 			if (cfg.disabled) continue;
-			const start = `${date}T${String(MEAL_HOURS[meal]).padStart(2, '0')}0000`;
+			const hour = String(MEAL_HOURS[meal]).padStart(2, '0');
 			// week.slots ya viene con los platos antes que los acompañamientos
 			for (const slot of week.slots) {
 				if (slot.weekday !== day || slot.meal_type !== meal || !slot.recipe) continue;
@@ -155,6 +156,8 @@ function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: s
 				if (feed === 'acompanamientos' && !slot.is_accompaniment) continue;
 				// En su propio calendario los acompañamientos no necesitan prefijo
 				const prefix = feed === 'todo' && slot.is_accompaniment ? 'Acomp.: ' : '';
+				const minutes = String(slot.is_accompaniment ? ACC_MINUTES : 0).padStart(2, '0');
+				const start = `${date}T${hour}${minutes}00`;
 				const desc: string[] = [];
 				if (slot.is_leftover) desc.push('Sobras');
 				if (cfg.note) desc.push(`Nota: ${cfg.note}`);
