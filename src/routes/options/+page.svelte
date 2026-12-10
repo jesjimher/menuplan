@@ -1,15 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { Options } from '$lib/types/index.js';
 	import { sidebarOpen } from '$lib/stores/ui.js';
 	import { formatMealieResult } from '$lib/utils/mealieSummary.js';
 
 	let { data, form } = $props();
-	let options: Options = $state({ ...data.options });
 	let saved = $state(false);
 
 	let mealie = $derived(data.mealie);
-	let mealieUrl = $state(data.mealie.url);
 	let mealieToken = $state('');
 	let mealieBusy = $state(false);
 	let mealieMessage = $derived(
@@ -43,9 +40,9 @@
 	<!-- Cabecera -->
 	<header class="sticky top-0 z-10 px-4 sm:px-6 py-3 shrink-0" style="background: rgba(255,248,243,0.9); backdrop-filter: blur(12px); border-bottom: 1px solid var(--surface-container-highest);">
 		<div class="max-w-xl mx-auto sm:px-6 flex items-center gap-3">
-			<button class="lg:hidden p-1.5 rounded-lg transition-colors shrink-0"
+			<button class="lg:hidden p-1.5 rounded-lg transition-colors shrink-0" aria-label="Abrir menú"
 				style="color: var(--primary);"
-				on:click={() => $sidebarOpen = true}>
+				onclick={() => $sidebarOpen = true}>
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
 				</svg>
@@ -76,13 +73,13 @@
 					<span class="block text-sm font-medium" style="color: var(--text);">Días mínimos entre repeticiones</span>
 					<span class="block text-xs" style="color: var(--text-muted);">Si la receta no tiene uno propio</span>
 				</label>
-				<input id="default_min_days" type="number" name="default_min_days" bind:value={options.default_min_days} min="0"
+				<input id="default_min_days" type="number" name="default_min_days" value={data.options.default_min_days} min="0"
 					class="w-20 px-3 py-1.5 rounded-lg text-sm focus:outline-none shrink-0"
 					style="border: 1px solid var(--border); color: var(--text);" />
 			</div>
 			<div class="px-5 py-2.5 pb-4">
 				<label class="flex items-center gap-3 cursor-pointer">
-					<input type="checkbox" name="sidebar_collapsed_by_default" bind:checked={options.sidebar_collapsed_by_default}
+					<input type="checkbox" name="sidebar_collapsed_by_default" checked={data.options.sidebar_collapsed_by_default}
 						class="w-4 h-4 rounded accent-[var(--primary)]" />
 					<span class="text-sm font-medium" style="color: var(--text);">Barra lateral colapsada por defecto</span>
 				</label>
@@ -94,8 +91,8 @@
 					style="{saved
 						? 'background: var(--success); color: white;'
 						: 'background: var(--primary); color: white;'}"
-					on:mouseenter={(e) => { if (!saved) e.currentTarget.style.background = 'var(--primary-hover)'; }}
-					on:mouseleave={(e) => { if (!saved) e.currentTarget.style.background = 'var(--primary)'; }}>
+					onmouseenter={(e) => { if (!saved) e.currentTarget.style.background = 'var(--primary-hover)'; }}
+					onmouseleave={(e) => { if (!saved) e.currentTarget.style.background = 'var(--primary)'; }}>
 					{saved ? 'Guardado' : 'Guardar'}
 				</button>
 			</div>
@@ -113,7 +110,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-[3fr_2fr] gap-x-3 gap-y-2">
 						<div>
 							<label class="block text-xs font-medium mb-1" style="color: var(--text);" for="mealie_url">URL</label>
-							<input id="mealie_url" type="url" name="mealie_url" bind:value={mealieUrl} placeholder="https://mealie.ejemplo.com"
+							<input id="mealie_url" type="url" name="mealie_url" value={data.mealie.url} placeholder="https://mealie.ejemplo.com"
 								class="w-full px-3 py-1.5 rounded-lg text-sm focus:outline-none"
 								style="border: 1px solid var(--border); color: var(--text);" />
 						</div>
@@ -168,7 +165,7 @@
 				<form method="POST" action="?/setCalendarSplit" use:enhance={() => async ({ update }) => update({ reset: false })} class="mb-3">
 					<label class="flex items-center gap-3 cursor-pointer">
 						<input type="checkbox" name="calendar_split" checked={data.calendarSplit}
-							on:change={(e) => e.currentTarget.form?.requestSubmit()}
+							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 							class="w-4 h-4 rounded accent-[var(--primary)]" />
 						<span class="text-sm font-medium" style="color: var(--text);">Platos y acompañamientos en calendarios separados</span>
 					</label>
@@ -180,10 +177,10 @@
 						{/if}
 						<div class="flex gap-2">
 							<input id="cal-{cal.feed}" type="text" readonly value={cal.url} aria-label="Dirección del calendario {cal.name}"
-								on:focus={(e) => e.currentTarget.select()}
+								onfocus={(e) => e.currentTarget.select()}
 								class="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs font-mono focus:outline-none"
 								style="border: 1px solid var(--border); color: var(--text);" />
-							<button type="button" on:click={() => copyCalendarUrl(cal.url)}
+							<button type="button" onclick={() => copyCalendarUrl(cal.url)}
 								class="px-3 py-2 font-medium rounded-lg text-sm shrink-0"
 								style="background: var(--primary); color: white;">
 								{calendarCopied === cal.url ? 'Copiada' : 'Copiar'}
