@@ -23,6 +23,9 @@
 	let importing = $state(false);
 	let searchQ = $state('');
 	let selectedTags: string[] = $state([]);
+	let showMealie = $state(true);
+	let showLocal = $state(true);
+	let hasMealieRecipes = $derived(recipes.some(r => r.mealie_id));
 
 	let checkedIds = new SvelteSet<number>();
 	let bulkTag = $state('');
@@ -37,7 +40,8 @@
 
 		const recipeTags = parseTags(r.tags);
 		const matchesTags = selectedTags.every(t => recipeTags.includes(t));
-		return matchesText && matchesTags;
+		const matchesSource = r.mealie_id ? showMealie : showLocal;
+		return matchesText && matchesTags && matchesSource;
 	}));
 
 	let allVisibleSelected = $derived(filteredRecipes.length > 0 && filteredRecipes.every(r => checkedIds.has(r.id)));
@@ -221,6 +225,16 @@
 					style="color: var(--text-secondary);">
 					{allVisibleSelected ? 'Deseleccionar todos' : 'Seleccionar todos'}
 				</button>
+				{#if hasMealieRecipes}
+					<label class="inline-flex items-center gap-1.5 text-xs font-medium shrink-0 cursor-pointer" style="color: var(--text);">
+						<input type="checkbox" bind:checked={showMealie} class="accent-[var(--primary)]" />
+						En Mealie
+					</label>
+					<label class="inline-flex items-center gap-1.5 text-xs font-medium shrink-0 cursor-pointer" style="color: var(--text);">
+						<input type="checkbox" bind:checked={showLocal} class="accent-[var(--primary)]" />
+						Locales
+					</label>
+				{/if}
 				{#if checkedIds.size > 0}
 					<span class="text-sm font-medium shrink-0" style="color: var(--text);">{checkedIds.size} sel.</span>
 					<form method="POST" action="?/bulkTag"
@@ -412,7 +426,7 @@
 			{:else}
 				<div class="text-center py-16" style="color: var(--text-muted);">
 					<p class="text-sm">
-						{searchQ || selectedTags.length ? 'Sin resultados para esta búsqueda.' : 'No hay recetas. Añade una nueva o importa desde Plantoeat.'}
+						{searchQ || selectedTags.length || !showMealie || !showLocal ? 'Sin resultados para esta búsqueda.' : 'No hay recetas. Añade una nueva o importa desde Plantoeat.'}
 					</p>
 				</div>
 			{/each}
