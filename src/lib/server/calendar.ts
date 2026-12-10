@@ -1,5 +1,8 @@
 // Calendario iCalendar (.ics) de la planificación, para suscribirse desde Google Calendar u otros.
-// Se sirve en /calendar/<token>.ics sin autenticación: el token secreto de la URL hace de contraseña.
+// Se sirve sin autenticación: el token secreto de la URL hace de contraseña.
+//   /calendar/<token>.ics                  todo (los acompañamientos con prefijo «Acomp.: »)
+//   /calendar/<token>/platos.ics           solo platos
+//   /calendar/<token>/acompanamientos.ics  solo acompañamientos
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { getDb } from '$lib/db/index.js';
 import { getWeekData } from './weekplan.js';
@@ -7,6 +10,16 @@ import { getWeekKey, weekKeyToIndex, indexToWeekKey, weekdayDateKey } from '$lib
 import type { MealType, SlotData, WeekData } from '$lib/types/index.js';
 
 const TOKEN_KEY = 'calendar_token';
+const SPLIT_KEY = 'calendar_split';
+
+export type CalendarFeed = 'todo' | 'platos' | 'acompanamientos';
+export const SPLIT_FEEDS: CalendarFeed[] = ['platos', 'acompanamientos'];
+
+const FEED_NAMES: Record<CalendarFeed, string> = {
+	todo: 'Menú',
+	platos: 'Menú · platos',
+	acompanamientos: 'Menú · acompañamientos'
+};
 
 /** Semanas que se publican alrededor de la actual. */
 export const CALENDAR_WEEKS_BEFORE = 4;
@@ -44,6 +57,24 @@ export function isValidCalendarToken(candidate: string): boolean {
 	const a = Buffer.from(candidate);
 	const b = Buffer.from(token);
 	return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Si en Opciones se ofrecen platos y acompañamientos en calendarios separados. */
+export function getCalendarSplit(): boolean {
+	const row = getDb().prepare('SELECT value FROM options WHERE key = ?').get(SPLIT_KEY) as { value: string } | undefined;
+	return row?.value === '1';
+}
+
+export function setCalendarSplit(split: boolean): void {
+	getDb().prepare('INSERT OR REPLACE INTO options (key, value) VALUES (?, ?)').run(SPLIT_KEY, split ? '1' : '0');
+}
+
+/** Direcciones a las que suscribirse según la opción de separar o no. */
+export function getCalendarUrls(origin: string): { feed: CalendarFeed; name: string; url: string }[] {
+	const base = `${origin}/calendar/${getCalendarToken()}`;
+	return getCalendarSplit()
+		? SPLIT_FEEDS.map(feed => ({ feed, name: FEED_NAMES[feed], url: `${base}/${feed}.ics` }))
+		: [{ feed: 'todo', name: FEED_NAMES.todo, url: `${base}.ics` }];
 }
 
 // --- Generación del .ics ---
@@ -107,7 +138,7 @@ function peopleLabel(slot: SlotData, names: Map<number, string>): string {
  * Eventos de una semana: uno por receta (plato o acompañamiento) de cada comida no desactivada,
  * a la hora de esa comida. El título no dice si es comida o cena: lo dice la hora.
  */
-function weekEvents(week: WeekData, origin: string, stamp: string): string[][] {
+function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: string): string[][] {
 	const names = new Map(week.people.map(p => [p.id, p.name]));
 	const url = `${origin}/week?weekKey=${week.week_key}`;
 	const events: string[][] = [];
@@ -120,7 +151,10 @@ function weekEvents(week: WeekData, origin: string, stamp: string): string[][] {
 			// week.slots ya viene con los platos antes que los acompañamientos
 			for (const slot of week.slots) {
 				if (slot.weekday !== day || slot.meal_type !== meal || !slot.recipe) continue;
-				const prefix = slot.is_accompaniment ? 'Acomp.: ' : '';
+				if (feed === 'platos' && slot.is_accompaniment) continue;
+				if (feed === 'acompanamientos' && !slot.is_accompaniment) continue;
+				// En su propio calendario los acompañamientos no necesitan prefijo
+				const prefix = feed === 'todo' && slot.is_accompaniment ? 'Acomp.: ' : '';
 				const desc: string[] = [];
 				if (slot.is_leftover) desc.push('Sobras');
 				if (cfg.note) desc.push(`Nota: ${cfg.note}`);
@@ -143,8 +177,8 @@ function weekEvents(week: WeekData, origin: string, stamp: string): string[][] {
 	return events;
 }
 
-/** Calendario completo: desde CALENDAR_WEEKS_BEFORE semanas atrás hasta CALENDAR_WEEKS_AFTER por delante. */
-export function buildCalendarIcs(origin: string, now: Date = new Date()): string {
+/** Calendario desde CALENDAR_WEEKS_BEFORE semanas atrás hasta CALENDAR_WEEKS_AFTER por delante. */
+export function buildCalendarIcs(origin: string, feed: CalendarFeed = 'todo', now: Date = new Date()): string {
 	const stamp = utcStamp(now);
 	const current = weekKeyToIndex(getWeekKey(now));
 	const lines = [
@@ -153,15 +187,25 @@ export function buildCalendarIcs(origin: string, now: Date = new Date()): string
 		'PRODID:-//menuplan//ES',
 		'CALSCALE:GREGORIAN',
 		'METHOD:PUBLISH',
-		'X-WR-CALNAME:Menú',
+		`X-WR-CALNAME:${escapeText(FEED_NAMES[feed])}`,
 		`X-WR-TIMEZONE:${TZID}`,
 		'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
 		'X-PUBLISHED-TTL:PT1H',
 		...VTIMEZONE_MADRID
 	];
 	for (let i = current - CALENDAR_WEEKS_BEFORE; i <= current + CALENDAR_WEEKS_AFTER; i++) {
-		for (const ev of weekEvents(getWeekData(indexToWeekKey(i)), origin, stamp)) lines.push(...ev);
+		for (const ev of weekEvents(getWeekData(indexToWeekKey(i)), feed, origin, stamp)) lines.push(...ev);
 	}
 	lines.push('END:VCALENDAR');
 	return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
+export function calendarResponse(origin: string, feed: CalendarFeed): Response {
+	return new Response(buildCalendarIcs(origin, feed), {
+		headers: {
+			'Content-Type': 'text/calendar; charset=utf-8',
+			'Content-Disposition': `inline; filename="menu-${feed}.ics"`,
+			'Cache-Control': 'no-cache'
+		}
+	});
 }

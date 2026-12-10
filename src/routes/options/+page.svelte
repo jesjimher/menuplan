@@ -21,11 +21,11 @@
 
 	const fmtDate = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 
-	let calendarCopied = $state(false);
-	async function copyCalendarUrl() {
-		await navigator.clipboard.writeText(data.calendarUrl);
-		calendarCopied = true;
-		setTimeout(() => calendarCopied = false, 2000);
+	let calendarCopied = $state<string | null>(null);
+	async function copyCalendarUrl(url: string) {
+		await navigator.clipboard.writeText(url);
+		calendarCopied = url;
+		setTimeout(() => { if (calendarCopied === url) calendarCopied = null; }, 2000);
 	}
 
 	const mealieEnhance = () => {
@@ -185,33 +185,48 @@
 			<div class="px-5 py-4">
 				<h2 class="text-base font-semibold mb-0.5" style="font-family: 'Epilogue', sans-serif; color: var(--text);">Calendario</h2>
 				<p class="text-xs mb-3" style="color: var(--text-secondary);">
-					Para ver el menú en Google Calendar: Otros calendarios → + → Desde URL, y pega esta dirección.
-					La dirección es secreta: quien la tenga puede ver el menú.
+					Para ver el menú en Google Calendar: Otros calendarios → + → Desde URL, y pega la dirección.
+					Las direcciones son secretas: quien las tenga puede ver el menú.
 				</p>
-				<div class="flex gap-2">
-					<input type="text" readonly value={data.calendarUrl} aria-label="Dirección del calendario"
-						on:focus={(e) => e.currentTarget.select()}
-						class="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs font-mono focus:outline-none"
-						style="border: 1px solid var(--border); color: var(--text);" />
-					<button type="button" on:click={copyCalendarUrl}
-						class="px-3 py-2 font-medium rounded-lg text-sm shrink-0"
-						style="background: var(--primary); color: white;">
-						{calendarCopied ? 'Copiada' : 'Copiar'}
-					</button>
-				</div>
+				<form method="POST" action="?/setCalendarSplit" use:enhance={() => async ({ update }) => update({ reset: false })} class="mb-3">
+					<label class="flex items-center gap-3 cursor-pointer">
+						<input type="checkbox" name="calendar_split" checked={data.calendarSplit}
+							on:change={(e) => e.currentTarget.form?.requestSubmit()}
+							class="w-4 h-4 rounded accent-[var(--primary)]" />
+						<span class="text-sm font-medium" style="color: var(--text);">Platos y acompañamientos en calendarios separados</span>
+					</label>
+				</form>
+				{#each data.calendarUrls as cal (cal.url)}
+					<div class="mt-2">
+						{#if data.calendarUrls.length > 1}
+							<label class="block text-xs font-medium mb-1" style="color: var(--text);" for="cal-{cal.feed}">{cal.name}</label>
+						{/if}
+						<div class="flex gap-2">
+							<input id="cal-{cal.feed}" type="text" readonly value={cal.url} aria-label="Dirección del calendario {cal.name}"
+								on:focus={(e) => e.currentTarget.select()}
+								class="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs font-mono focus:outline-none"
+								style="border: 1px solid var(--border); color: var(--text);" />
+							<button type="button" on:click={() => copyCalendarUrl(cal.url)}
+								class="px-3 py-2 font-medium rounded-lg text-sm shrink-0"
+								style="background: var(--primary); color: white;">
+								{calendarCopied === cal.url ? 'Copiada' : 'Copiar'}
+							</button>
+						</div>
+					</div>
+				{/each}
 				{#if form && 'calendarRegenerated' in form}
-					<p class="text-xs mt-3" style="color: var(--success);">Dirección nueva creada. La anterior ya no funciona: vuelve a suscribirte con esta.</p>
+					<p class="text-xs mt-3" style="color: var(--success);">Direcciones nuevas creadas. Las anteriores ya no funcionan: vuelve a suscribirte con estas.</p>
 				{/if}
 			</div>
 			<form method="POST" action="?/regenerateCalendar"
 				use:enhance={({ cancel }) => {
-					if (!confirm('La dirección actual dejará de funcionar y tendrás que volver a suscribirte en Google Calendar. ¿Continuar?')) cancel();
+					if (!confirm('Las direcciones actuales dejarán de funcionar y tendrás que volver a suscribirte en Google Calendar. ¿Continuar?')) cancel();
 					return async ({ update }) => update({ reset: false });
 				}}
 				class="px-5 py-3" style="background: var(--surface-container); border-top: 1px solid var(--border);">
 				<button type="submit" class="px-4 py-2 font-medium rounded-lg text-sm"
 					style="border: 1px solid var(--border); color: var(--text);">
-					Regenerar dirección
+					Regenerar direcciones
 				</button>
 			</form>
 		</div>

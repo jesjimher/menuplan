@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { buildCalendarIcs, getCalendarToken, isValidCalendarToken, regenerateCalendarToken } from './calendar.js';
+import { buildCalendarIcs, getCalendarToken, getCalendarUrls, isValidCalendarToken, regenerateCalendarToken, setCalendarSplit, type CalendarFeed } from './calendar.js';
 import { assignRecipe, updateDayConfig } from './weekplan.js';
 import { createPerson } from './people.js';
 import { resetDb, seedRecipe, slotFor } from './test-helpers.js';
@@ -43,7 +43,7 @@ describe('buildCalendarIcs', () => {
 		assignRecipe(WEEK, slotFor(WEEK, 4, 'comida', 0, 1), ensalada.id);
 		assignRecipe(WEEK, slotFor(WEEK, 4, 'cena'), tortilla.id, 1);
 
-		const ics = buildCalendarIcs('https://menu.example', NOW);
+		const ics = buildCalendarIcs('https://menu.example', 'todo', NOW);
 		expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
 		expect(ics.trimEnd().endsWith('END:VCALENDAR')).toBe(true);
 		for (const line of ics.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
@@ -66,6 +66,31 @@ describe('buildCalendarIcs', () => {
 		const r = seedRecipe('Tortilla', 'cena');
 		assignRecipe(WEEK, slotFor(WEEK, 2, 'cena'), r.id);
 		updateDayConfig(WEEK, 2, 'cena', { disabled: true });
-		expect(events(buildCalendarIcs('https://menu.example', NOW))).toHaveLength(0);
+		expect(events(buildCalendarIcs('https://menu.example', 'todo', NOW))).toHaveLength(0);
+	});
+});
+
+describe('calendarios separados', () => {
+	it('platos y acompañamientos por separado, sin prefijo en los acompañamientos', () => {
+		const lentejas = seedRecipe('Lentejas', 'comida');
+		const ensalada = seedRecipe('Ensalada', 'acompañamiento');
+		assignRecipe(WEEK, slotFor(WEEK, 4, 'comida'), lentejas.id);
+		assignRecipe(WEEK, slotFor(WEEK, 4, 'comida', 0, 1), ensalada.id);
+		const summaries = (feed: CalendarFeed) =>
+			events(buildCalendarIcs('https://menu.example', feed, NOW)).map(e => e.match(/SUMMARY:(.*)\r\n/)![1]);
+		expect(summaries('todo')).toEqual(['Lentejas', 'Acomp.: Ensalada']);
+		expect(summaries('platos')).toEqual(['Lentejas']);
+		expect(summaries('acompanamientos')).toEqual(['Ensalada']);
+	});
+
+	it('la opción decide qué direcciones se ofrecen', () => {
+		const token = getCalendarToken();
+		expect(getCalendarUrls('https://m.ex').map(u => u.url)).toEqual([`https://m.ex/calendar/${token}.ics`]);
+		setCalendarSplit(true);
+		expect(getCalendarUrls('https://m.ex').map(u => u.url)).toEqual([
+			`https://m.ex/calendar/${token}/platos.ics`,
+			`https://m.ex/calendar/${token}/acompanamientos.ics`
+		]);
+		setCalendarSplit(false);
 	});
 });
