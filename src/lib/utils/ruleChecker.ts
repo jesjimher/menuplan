@@ -53,6 +53,26 @@ export function ruleTargets(rule: Rule, personIds: number[]): number[] {
 	return rulePeople.filter(p => personIds.includes(p));
 }
 
+const MEAL_ORDER: Record<string, number> = { comida: 0, cena: 1 };
+
+/**
+ * Platos que superan el límite de una regla `no_more_than` para una persona: recorriendo la
+ * semana en orden (Lun→Dom, comida antes que cena), los que hacen la vez N+1 en adelante.
+ */
+function excessSlots(slots: SlotData[], rule: Rule, person: number): number[] {
+	const ordered = [...slots].sort((a, b) =>
+		a.weekday - b.weekday || (MEAL_ORDER[a.meal_type] ?? 0) - (MEAL_ORDER[b.meal_type] ?? 0));
+	const out: number[] = [];
+	let n = 0;
+	for (const slot of ordered) {
+		if (!slot.recipe || slot.is_accompaniment || slot.is_leftover) continue;
+		if (!slotIsFor(slot.people ?? [], person)) continue;
+		if (!parseTags(slot.recipe.tags).includes(rule.tag)) continue;
+		if (++n > rule.times) out.push(slot.slot_id);
+	}
+	return out;
+}
+
 export function checkRules(slots: SlotData[], rules: Rule[], people: Person[] = []): RuleViolation[] {
 	const personIds = people.map(p => p.id);
 	const nameOf = new Map(people.map(p => [p.id, p.name]));
@@ -89,7 +109,10 @@ export function checkRules(slots: SlotData[], rules: Rule[], people: Person[] = 
 			rule,
 			current,
 			message,
-			people: offenders.map(o => o.person).filter(p => p !== EVERYONE)
+			people: offenders.map(o => o.person).filter(p => p !== EVERYONE),
+			excess: rule.direction === 'no_more_than'
+				? offenders.flatMap(o => excessSlots(slots, rule, o.person).map(slotId => ({ slotId, person: o.person })))
+				: []
 		});
 	}
 

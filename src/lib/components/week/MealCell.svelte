@@ -15,7 +15,7 @@
 		getSlot, slotKey, makeSlotCallbacks,
 		people, slotPeopleIds, isSlotHidden,
 		onAddMealSlot, onRemoveMealSlot,
-		onSetDisabledComment, onSetMealNote, onRemoveSlot
+		onSetDisabledComment, onSetMealNote, onRemoveSlot, ruleWarning
 	}: {
 		weekday: number;
 		mealType: 'comida' | 'cena';
@@ -47,6 +47,8 @@
 		onSetMealNote: (note: string) => void;
 		/** Quita la receta de un hueco. */
 		onRemoveSlot: (slotId: number, isAcc: number) => void;
+		/** Aviso si el plato del hueco supera el límite de alguna regla (null = ninguno). */
+		ruleWarning: (slotId: number) => string | null;
 	} = $props();
 
 	let isComida = $derived(mealType === 'comida');
@@ -75,6 +77,7 @@
 			{...callbacks}
 			{people}
 			slotPeople={slotPeopleIds(weekday, mealType, slotId, isAcc)}
+			ruleWarning={isAcc ? null : ruleWarning(slotId)}
 			onDeleteSlot={ms.virtual
 				// Hueco que solo existe porque lo añade una programación: quitarlo es quitar la receta programada
 				? () => onRemoveSlot(slotId, isAcc)

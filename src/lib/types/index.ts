@@ -154,6 +154,8 @@ export interface RuleViolation {
 	message: string;
 	/** Personas que incumplen la regla; vacío = sin personas dadas de alta (cuenta global). */
 	people: number[];
+	/** Platos que superan el límite (reglas `no_more_than`): a partir de la vez N+1, por persona. */
+	excess: { slotId: number; person: number }[];
 }
 
 export interface MealieSyncResult {

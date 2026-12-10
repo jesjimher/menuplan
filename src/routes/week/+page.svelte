@@ -44,6 +44,17 @@
 	let visibleViolations = $derived((weekData?.violations ?? []).filter(v =>
 		viewPerson === null || v.people.length === 0 || v.people.includes(viewPerson)
 	));
+	// Platos que superan el límite de alguna regla (en la vista por persona, solo los suyos)
+	let excessWarnings = $derived.by(() => {
+		const map = new Map<number, string[]>();
+		for (const v of visibleViolations) {
+			const ids = new Set((v.excess ?? [])
+				.filter(e => viewPerson === null || e.person === 0 || e.person === viewPerson)
+				.map(e => e.slotId));
+			for (const id of ids) map.set(id, [...(map.get(id) ?? []), `Supera la regla: ${v.message}`]);
+		}
+		return map;
+	});
 
 	$effect(() => {
 		const now = new Date();
@@ -1015,6 +1026,7 @@
 								onRemoveMealSlot={(slotId) => removeMealSlot(weekday, meal, slotId)}
 								onSetDisabledComment={(t) => setDisabledComment(weekday, meal, t)}
 								onSetMealNote={(t) => setMealNote(weekday, meal, t)}
+								ruleWarning={(slotId) => excessWarnings.get(slotId)?.join('\n') ?? null}
 								onRemoveSlot={(slotId, isAcc) => removeSlot(weekday, meal, slotId, isAcc)}
 							/>
 						{/each}

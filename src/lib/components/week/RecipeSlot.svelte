@@ -48,6 +48,7 @@
 		people = [],
 		slotPeople = [],
 		onOpenPeople,
+		ruleWarning = null,
 	}: {
 		weekday: number;
 		mealType: string;
@@ -92,7 +93,11 @@
 		/** Para quién es la receta (vacío = para todos). */
 		slotPeople?: number[];
 		onOpenPeople?: () => void;
+		/** Texto del aviso si este plato supera el límite de alguna regla (null = ninguno). */
+		ruleWarning?: string | null;
 	} = $props();
+
+	let hasScheduleBadge = $derived(!!(slot?.recipe && schedule && onSchedule) || slotSchedules.length > 1);
 
 	let canSetPeople = $derived(!!slot?.recipe && people.length > 0 && !!onOpenPeople);
 
@@ -498,6 +503,7 @@
 					on:touchmove={onTouchMove}
 					on:contextmenu|preventDefault={() => {}}
 					class="w-full text-left text-xs transition-all select-none empty-recipe-slot lg:flex-1 {slot?.recipe?.image_type ? `relative overflow-hidden rounded-xl shadow-sm hover:shadow-md ${imgH}` : slot?.recipe ? `recipe-without-image px-3 py-2.5 rounded-xl shadow-sm min-h-[2.5rem] flex items-start ${people.length > 0 ? 'pb-8' : ''}` : `px-2.5 py-3 rounded-xl ${emptyH} flex flex-col items-center justify-center gap-1`}"
+					style:box-shadow={slot?.recipe && ruleWarning ? '0 0 0 2px var(--error)' : undefined}
 					style="{slot?.recipe
 						? (slot.recipe.image_type ? 'background: var(--surface);' : `background: var(--surface); color: var(--text);`)
 						: `background: var(--surface-container-low); border: 2px dashed var(--border); color: var(--text-muted);`}"
@@ -531,6 +537,18 @@
 					{/if}
 				</button>
 				{@render scheduleBadge()}
+				{#if slot?.recipe && ruleWarning}
+					<!-- Plato que supera el límite de una regla (a partir de la vez N+1) -->
+					<div
+						class="absolute top-1.5 {hasScheduleBadge ? 'left-8' : 'left-1.5'} z-10 w-5 h-5 flex items-center justify-center rounded-full pointer-events-auto"
+						style="background: var(--error); color: white;"
+						title={ruleWarning}
+						role="img"
+						aria-label={ruleWarning}
+					>
+						<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="6" x2="12" y2="13"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+					</div>
+				{/if}
 				{#if slot?.recipe && people.length > 0}
 					<button
 						on:click|stopPropagation={() => onOpenPeople?.()}

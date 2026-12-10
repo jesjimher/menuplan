@@ -109,4 +109,30 @@ describe('checkRules por persona', () => {
 		const slots = [makeSlot('pescado'), makeSlot('pescado')];
 		expect(checkRules(slots, [rule('pescado', 'no_more_than', 1, [3])], PEOPLE)).toHaveLength(0);
 	});
+
+	it('marca como exceso los platos a partir de la vez N+1, en orden de la semana', () => {
+		const at = (weekday: number, meal_type: 'comida' | 'cena', slot_id: number, tags: string, people: number[] = []): SlotData =>
+			({ ...makeSlot(tags, 0, people), weekday, meal_type, slot_id });
+		// Desordenados a propósito: el orden es Lun→Dom y comida antes que cena
+		const slots = [
+			at(3, 'comida', 30, 'carne'),
+			at(1, 'cena', 11, 'carne'),
+			at(1, 'comida', 10, 'carne'),
+			at(2, 'comida', 20, 'pescado'),
+			at(4, 'cena', 41, 'carne', [2])
+		];
+		const v = checkRules(slots, [rule('carne', 'no_more_than', 2)], PEOPLE);
+		expect(v).toHaveLength(1);
+		// Ambas personas: lun comida, lun cena, mié comida → exceso el miércoles; la 2, además, el jueves.
+		expect(v[0].excess).toEqual([
+			{ slotId: 30, person: 1 },
+			{ slotId: 30, person: 2 },
+			{ slotId: 41, person: 2 }
+		]);
+	});
+
+	it('at_least no marca excesos', () => {
+		const v = checkRules([makeSlot('pescado')], [rule('pescado', 'at_least', 2)]);
+		expect(v[0].excess).toEqual([]);
+	});
 });
