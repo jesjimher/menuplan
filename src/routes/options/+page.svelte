@@ -21,6 +21,13 @@
 
 	const fmtDate = (iso: string) => new Date(iso).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
 
+	let calendarCopied = $state(false);
+	async function copyCalendarUrl() {
+		await navigator.clipboard.writeText(data.calendarUrl);
+		calendarCopied = true;
+		setTimeout(() => calendarCopied = false, 2000);
+	}
+
 	const mealieEnhance = () => {
 		mealieBusy = true;
 		return async ({ update }: { update: (opts?: { reset?: boolean }) => Promise<void> }) => {
@@ -170,6 +177,42 @@
 						</button>
 					{/if}
 				</div>
+			</form>
+		</div>
+
+		<!-- Calendario -->
+		<div class="mt-6 rounded-2xl shadow-sm overflow-hidden" style="background: var(--surface); border: 1px solid var(--border);">
+			<div class="px-5 py-4">
+				<h2 class="text-base font-semibold mb-0.5" style="font-family: 'Epilogue', sans-serif; color: var(--text);">Calendario</h2>
+				<p class="text-xs mb-3" style="color: var(--text-secondary);">
+					Para ver el menú en Google Calendar: Otros calendarios → + → Desde URL, y pega esta dirección.
+					La dirección es secreta: quien la tenga puede ver el menú.
+				</p>
+				<div class="flex gap-2">
+					<input type="text" readonly value={data.calendarUrl} aria-label="Dirección del calendario"
+						on:focus={(e) => e.currentTarget.select()}
+						class="flex-1 min-w-0 px-3 py-2 rounded-lg text-xs font-mono focus:outline-none"
+						style="border: 1px solid var(--border); color: var(--text);" />
+					<button type="button" on:click={copyCalendarUrl}
+						class="px-3 py-2 font-medium rounded-lg text-sm shrink-0"
+						style="background: var(--primary); color: white;">
+						{calendarCopied ? 'Copiada' : 'Copiar'}
+					</button>
+				</div>
+				{#if form && 'calendarRegenerated' in form}
+					<p class="text-xs mt-3" style="color: var(--success);">Dirección nueva creada. La anterior ya no funciona: vuelve a suscribirte con esta.</p>
+				{/if}
+			</div>
+			<form method="POST" action="?/regenerateCalendar"
+				use:enhance={({ cancel }) => {
+					if (!confirm('La dirección actual dejará de funcionar y tendrás que volver a suscribirte en Google Calendar. ¿Continuar?')) cancel();
+					return async ({ update }) => update({ reset: false });
+				}}
+				class="px-5 py-3" style="background: var(--surface-container); border-top: 1px solid var(--border);">
+				<button type="submit" class="px-4 py-2 font-medium rounded-lg text-sm"
+					style="border: 1px solid var(--border); color: var(--text);">
+					Regenerar dirección
+				</button>
 			</form>
 		</div>
 	</div>

@@ -1,11 +1,13 @@
 import { fail } from '@sveltejs/kit';
 import { getOptions, setOptions } from '$lib/server/options.js';
 import { getMealieStatus, setMealieConfig, runMealieSync } from '$lib/server/mealie.js';
+import { getCalendarToken, regenerateCalendarToken } from '$lib/server/calendar.js';
 
-export function load() {
+export function load({ url }) {
 	return {
 		options: getOptions(),
-		mealie: getMealieStatus()
+		mealie: getMealieStatus(),
+		calendarUrl: `${url.origin}/calendar/${getCalendarToken()}.ics`
 	};
 }
 
@@ -41,6 +43,10 @@ export const actions = {
 		} catch (e) {
 			return fail(502, { mealieError: e instanceof Error ? e.message : 'Error al sincronizar con Mealie' });
 		}
+	},
+	regenerateCalendar: async () => {
+		regenerateCalendarToken();
+		return { calendarRegenerated: true };
 	},
 	syncMealie: async () => {
 		try {
