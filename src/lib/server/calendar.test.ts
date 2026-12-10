@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { buildCalendarIcs, getCalendarToken, getCalendarUrls, isValidCalendarToken, regenerateCalendarToken, setCalendarSplit, type CalendarFeed } from './calendar.js';
+import { buildCalendarIcs, getCalendarToken, getCalendarUrls, isValidCalendarToken, regenerateCalendarToken, setCalendarSplit, setCalendarTimes, getCalendarTimes, DEFAULT_CALENDAR_TIMES, type CalendarFeed } from './calendar.js';
 import { assignRecipe, updateDayConfig } from './weekplan.js';
 import { createPerson } from './people.js';
 import { resetDb, seedRecipe, slotFor } from './test-helpers.js';
@@ -30,7 +30,7 @@ describe('token del calendario', () => {
 });
 
 describe('buildCalendarIcs', () => {
-	it('un evento por receta a la hora fija de su comida (acompañamientos media hora después), con para quién es', () => {
+	it('un evento por receta a la hora fija de su comida (platos y acompañamientos con su propia hora), con para quién es', () => {
 		const ana = createPerson('Ana');
 		createPerson('Luis');
 		const lentejas = seedRecipe('Lentejas, con chorizo', 'comida');
@@ -60,7 +60,19 @@ describe('buildCalendarIcs', () => {
 		for (const e of evs.slice(0, 2)) expect(e).toContain('DTSTART;TZID=Europe/Madrid:20261210T140000');
 		expect(evs[2]).toContain('DTSTART;TZID=Europe/Madrid:20261210T143000');
 		expect(evs[3]).toContain('DTSTART;TZID=Europe/Madrid:20261210T210000');
+
+		setCalendarTimes({ comida: '13:15', comida_acc: '13:45', cena: '20:30', cena_acc: '21:00' });
+		const evs2 = events(buildCalendarIcs('https://menu.example', 'todo', NOW));
+		expect(evs2[0]).toContain('DTSTART;TZID=Europe/Madrid:20261210T131500');
+		expect(evs2[2]).toContain('DTSTART;TZID=Europe/Madrid:20261210T134500');
+		expect(evs2[3]).toContain('DTSTART;TZID=Europe/Madrid:20261210T203000');
 		expect(evs[3]).toContain('DESCRIPTION:Sobras');
+	});
+
+	it('horas por defecto y validación', () => {
+		expect(getCalendarTimes()).toEqual(DEFAULT_CALENDAR_TIMES);
+		expect(() => setCalendarTimes({ ...DEFAULT_CALENDAR_TIMES, cena: '25:00' })).toThrow();
+		expect(getCalendarTimes()).toEqual(DEFAULT_CALENDAR_TIMES);
 	});
 
 	it('omite las comidas desactivadas', () => {

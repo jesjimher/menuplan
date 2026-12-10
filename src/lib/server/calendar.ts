@@ -11,6 +11,7 @@ import type { MealType, SlotData, WeekData } from '$lib/types/index.js';
 
 const TOKEN_KEY = 'calendar_token';
 const SPLIT_KEY = 'calendar_split';
+const TIMES_KEY = 'calendar_times';
 
 export type CalendarFeed = 'todo' | 'platos' | 'acompanamientos';
 export const SPLIT_FEEDS: CalendarFeed[] = ['platos', 'acompanamientos'];
@@ -25,10 +26,11 @@ const FEED_NAMES: Record<CalendarFeed, string> = {
 export const CALENDAR_WEEKS_BEFORE = 4;
 export const CALENDAR_WEEKS_AFTER = 8;
 
-/** Hora fija (local de Madrid) y duración de cada comida. Los acompañamientos van justo detrás de los platos. */
-const MEAL_HOURS: Record<MealType, number> = { comida: 14, cena: 21 };
+/** Hora (local de Madrid, «HH:MM») de los platos y de los acompañamientos de cada comida; configurable en Opciones. */
+export type CalendarTimes = Record<'comida' | 'comida_acc' | 'cena' | 'cena_acc', string>;
+export const DEFAULT_CALENDAR_TIMES: CalendarTimes = { comida: '14:00', comida_acc: '14:30', cena: '21:00', cena_acc: '21:30' };
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const MEAL_DURATION = 'PT30M';
-const ACC_MINUTES = 30;
 const TZID = 'Europe/Madrid';
 
 function getStoredToken(): string | null {
@@ -68,6 +70,26 @@ export function getCalendarSplit(): boolean {
 
 export function setCalendarSplit(split: boolean): void {
 	getDb().prepare('INSERT OR REPLACE INTO options (key, value) VALUES (?, ?)').run(SPLIT_KEY, split ? '1' : '0');
+}
+
+export function getCalendarTimes(): CalendarTimes {
+	const row = getDb().prepare('SELECT value FROM options WHERE key = ?').get(TIMES_KEY) as { value: string } | undefined;
+	let stored: Partial<CalendarTimes> = {};
+	try { stored = row ? JSON.parse(row.value) : {}; } catch { /* valor corrupto: por defecto */ }
+	const times = { ...DEFAULT_CALENDAR_TIMES };
+	for (const k of Object.keys(times) as (keyof CalendarTimes)[]) {
+		if (typeof stored[k] === 'string' && TIME_RE.test(stored[k]!)) times[k] = stored[k]!;
+	}
+	return times;
+}
+
+/** Guarda las horas; lanza un error si alguna no es «HH:MM». */
+export function setCalendarTimes(times: CalendarTimes): void {
+	for (const k of Object.keys(DEFAULT_CALENDAR_TIMES) as (keyof CalendarTimes)[]) {
+		if (!TIME_RE.test(times[k] ?? '')) throw new Error('Hora no válida');
+	}
+	const clean = { comida: times.comida, comida_acc: times.comida_acc, cena: times.cena, cena_acc: times.cena_acc };
+	getDb().prepare('INSERT OR REPLACE INTO options (key, value) VALUES (?, ?)').run(TIMES_KEY, JSON.stringify(clean));
 }
 
 /** Direcciones a las que suscribirse según la opción de separar o no. */
@@ -137,9 +159,9 @@ function peopleLabel(slot: SlotData, names: Map<number, string>): string {
 
 /**
  * Eventos de una semana: uno por receta (plato o acompañamiento) de cada comida no desactivada,
- * a la hora de esa comida (los acompañamientos, media hora después). El título no dice si es comida o cena: lo dice la hora.
+ * a la hora configurada para esa comida (platos y acompañamientos tienen la suya). El título no dice si es comida o cena: lo dice la hora.
  */
-function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: string): string[][] {
+function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: string, times: CalendarTimes): string[][] {
 	const names = new Map(week.people.map(p => [p.id, p.name]));
 	const url = `${origin}/week?weekKey=${week.week_key}`;
 	const events: string[][] = [];
@@ -148,7 +170,6 @@ function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: s
 		for (const meal of ['comida', 'cena'] as MealType[]) {
 			const cfg = week.configs[day][meal];
 			if (cfg.disabled) continue;
-			const hour = String(MEAL_HOURS[meal]).padStart(2, '0');
 			// week.slots ya viene con los platos antes que los acompañamientos
 			for (const slot of week.slots) {
 				if (slot.weekday !== day || slot.meal_type !== meal || !slot.recipe) continue;
@@ -156,8 +177,8 @@ function weekEvents(week: WeekData, feed: CalendarFeed, origin: string, stamp: s
 				if (feed === 'acompanamientos' && !slot.is_accompaniment) continue;
 				// En su propio calendario los acompañamientos no necesitan prefijo
 				const prefix = feed === 'todo' && slot.is_accompaniment ? 'Acomp.: ' : '';
-				const minutes = String(slot.is_accompaniment ? ACC_MINUTES : 0).padStart(2, '0');
-				const start = `${date}T${hour}${minutes}00`;
+				const time = times[slot.is_accompaniment ? `${meal}_acc` : meal];
+				const start = `${date}T${time.replace(':', '')}00`;
 				const desc: string[] = [];
 				if (slot.is_leftover) desc.push('Sobras');
 				if (cfg.note) desc.push(`Nota: ${cfg.note}`);
@@ -196,8 +217,9 @@ export function buildCalendarIcs(origin: string, feed: CalendarFeed = 'todo', no
 		'X-PUBLISHED-TTL:PT1H',
 		...VTIMEZONE_MADRID
 	];
+	const times = getCalendarTimes();
 	for (let i = current - CALENDAR_WEEKS_BEFORE; i <= current + CALENDAR_WEEKS_AFTER; i++) {
-		for (const ev of weekEvents(getWeekData(indexToWeekKey(i)), feed, origin, stamp)) lines.push(...ev);
+		for (const ev of weekEvents(getWeekData(indexToWeekKey(i)), feed, origin, stamp, times)) lines.push(...ev);
 	}
 	lines.push('END:VCALENDAR');
 	return lines.map(foldLine).join('\r\n') + '\r\n';

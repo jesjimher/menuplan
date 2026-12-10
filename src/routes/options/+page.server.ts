@@ -1,13 +1,14 @@
 import { fail } from '@sveltejs/kit';
 import { getOptions, setOptions } from '$lib/server/options.js';
 import { getMealieStatus, setMealieConfig, runMealieSync } from '$lib/server/mealie.js';
-import { getCalendarSplit, getCalendarUrls, regenerateCalendarToken, setCalendarSplit } from '$lib/server/calendar.js';
+import { getCalendarSplit, getCalendarTimes, getCalendarUrls, regenerateCalendarToken, setCalendarSplit, setCalendarTimes } from '$lib/server/calendar.js';
 
 export function load({ url }) {
 	return {
 		options: getOptions(),
 		mealie: getMealieStatus(),
 		calendarSplit: getCalendarSplit(),
+		calendarTimes: getCalendarTimes(),
 		calendarUrls: getCalendarUrls(url.origin)
 	};
 }
@@ -45,6 +46,16 @@ export const actions = {
 		const fd = await request.formData();
 		setCalendarSplit(fd.get('calendar_split') === 'on');
 		return { calendarSplitSaved: true };
+	},
+	setCalendarTimes: async ({ request }) => {
+		const fd = await request.formData();
+		const t = (k: string) => fd.get(k)?.toString() ?? '';
+		try {
+			setCalendarTimes({ comida: t('comida'), comida_acc: t('comida_acc'), cena: t('cena'), cena_acc: t('cena_acc') });
+		} catch {
+			return fail(400, { calendarTimesError: 'Hora no válida' });
+		}
+		return { calendarTimesSaved: true };
 	},
 	regenerateCalendar: async () => {
 		regenerateCalendarToken();

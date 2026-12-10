@@ -24,7 +24,7 @@ export function resetDb(): void {
 		DELETE FROM rules;
 		DELETE FROM recipes;
 		DELETE FROM people;
-		DELETE FROM options WHERE key = 'schedules_consolidated_through' OR key LIKE 'mealie_%';
+		DELETE FROM options WHERE key = 'schedules_consolidated_through' OR key LIKE 'mealie_%' OR key LIKE 'calendar_%';
 	`);
 	const ins = db.prepare(`
 		INSERT INTO meal_slots (slot_id, weekday, meal_type, kind, effective_from, effective_to, position, tags)

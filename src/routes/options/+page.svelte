@@ -170,6 +170,26 @@
 						<span class="text-sm font-medium" style="color: var(--text);">Platos y acompañamientos en calendarios separados</span>
 					</label>
 				</form>
+				<form method="POST" action="?/setCalendarTimes" use:enhance={() => async ({ update }) => update({ reset: false })} class="mb-3">
+					<div class="grid grid-cols-[auto_1fr_1fr] gap-x-3 gap-y-2 items-center text-sm max-w-xs">
+						<span></span>
+						<span class="text-xs font-medium" style="color: var(--text);">Platos</span>
+						<span class="text-xs font-medium" style="color: var(--text);">Acompañamientos</span>
+						{#each [['comida', 'Comida'], ['cena', 'Cena']] as [meal, label] (meal)}
+							<span class="font-medium" style="color: var(--text);">{label}</span>
+							{#each [meal, `${meal}_acc`] as key (key)}
+								<input type="time" name={key} required value={data.calendarTimes[key as keyof typeof data.calendarTimes]}
+									aria-label="{label}: hora de {key.endsWith('_acc') ? 'acompañamientos' : 'platos'}"
+									onchange={(e) => { if (e.currentTarget.value) e.currentTarget.form?.requestSubmit(); }}
+									class="px-2 py-1 rounded-lg text-sm focus:outline-none"
+									style="border: 1px solid var(--border); color: var(--text); background: var(--surface);" />
+							{/each}
+						{/each}
+					</div>
+					{#if form && 'calendarTimesError' in form}
+						<p class="text-xs mt-2" style="color: var(--error);">{form.calendarTimesError}</p>
+					{/if}
+				</form>
 				{#each data.calendarUrls as cal (cal.url)}
 					<div class="mt-2">
 						{#if data.calendarUrls.length > 1}
