@@ -83,10 +83,6 @@ CREATE TABLE IF NOT EXISTS options (
 );
 INSERT OR IGNORE INTO options VALUES
     ('default_min_days',       '5'),
-    ('meals_per_day',          '1'),
-    ('dinners_per_day',        '1'),
-    ('side_dishes_per_recipe', '1'),
-    ('side_dishes_per_slot',   '0'),
     ('sidebar_collapsed_by_default', '0');
 
 CREATE TABLE IF NOT EXISTS schedules (

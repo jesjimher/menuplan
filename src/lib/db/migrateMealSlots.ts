@@ -77,6 +77,7 @@ function columnExists(db: Database.Database, table: string, col: string): boolea
 	return (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some(c => c.name === col);
 }
 
+/** Opciones antiguas (meals_per_day…); la migración 22 las borra, de ahí los valores por defecto. */
 function readDefaults(db: Database.Database): { comida: Capacity; cena: Capacity } {
 	const rows = tableExists(db, 'options')
 		? db.prepare('SELECT key, value FROM options').all() as { key: string; value: string }[]

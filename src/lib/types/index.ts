@@ -87,10 +87,6 @@ export interface WeekMealState {
 
 export interface Options {
 	default_min_days: number;
-	meals_per_day: number;
-	dinners_per_day: number;
-	side_dishes_per_recipe: number;
-	side_dishes_per_slot: number;
 	sidebar_collapsed_by_default: boolean;
 }
 

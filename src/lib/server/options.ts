@@ -9,10 +9,6 @@ export function getOptions(): Options {
 
 	return {
 		default_min_days: parseInt(map.default_min_days ?? '5'),
-		meals_per_day: parseInt(map.meals_per_day ?? '1'),
-		dinners_per_day: parseInt(map.dinners_per_day ?? '1'),
-		side_dishes_per_recipe: parseInt(map.side_dishes_per_recipe ?? '1'),
-		side_dishes_per_slot: parseInt(map.side_dishes_per_slot ?? '0'),
 		sidebar_collapsed_by_default: map.sidebar_collapsed_by_default === '1'
 	};
 }

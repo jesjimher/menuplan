@@ -142,16 +142,6 @@ export const reorderPeopleBodySchema = z.object({
 	ids: z.array(z.number().int().positive()),
 });
 
-// Endpoint de options
-export const optionsBodySchema = z.object({
-	default_min_days: z.number().int().min(0).optional(),
-	meals_per_day: z.number().int().min(1).optional(),
-	dinners_per_day: z.number().int().min(1).optional(),
-	side_dishes_per_recipe: z.number().int().min(0).optional(),
-	side_dishes_per_slot: z.number().int().min(0).optional(),
-	sidebar_collapsed_by_default: z.boolean().optional(),
-});
-
 // Endpoint de image URL
 export const imageUrlBodySchema = z.object({
 	url: z.string().url().max(2000),

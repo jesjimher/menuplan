@@ -380,6 +380,17 @@ const MIGRATIONS: Migration[] = [
 			addColumnIfMissing(db, 'recipes', 'archived', 'INTEGER NOT NULL DEFAULT 0');
 			if (tableExists(db, 'recipes')) db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_recipes_mealie_id ON recipes(mealie_id)');
 		}
+	},
+	{
+		version: 22,
+		name: 'drop_meal_count_options',
+		// Opciones que solo sirvieron para sembrar la migración 19 (que las lee con sus valores por defecto)
+		up: (db) => {
+			if (tableExists(db, 'options')) {
+				db.exec(`DELETE FROM options WHERE key IN
+					('meals_per_day', 'dinners_per_day', 'side_dishes_per_recipe', 'side_dishes_per_slot')`);
+			}
+		}
 	}
 ];
 
