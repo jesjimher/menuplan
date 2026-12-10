@@ -27,7 +27,7 @@ export const CALENDAR_WEEKS_AFTER = 8;
 
 /** Hora fija (local de Madrid) y duración de cada comida. */
 const MEAL_HOURS: Record<MealType, number> = { comida: 14, cena: 21 };
-const MEAL_DURATION = 'PT1H';
+const MEAL_DURATION = 'PT30M';
 const TZID = 'Europe/Madrid';
 
 function getStoredToken(): string | null {
