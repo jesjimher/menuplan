@@ -134,7 +134,7 @@
 
 			<!-- Acompañamientos: dos por fila cuando la columna es lo bastante ancha (móvil, pantallas anchas) -->
 			{#if accSlots.length > 0}
-				<div class="acc-grid">
+				<div class="acc-grid mt-3">
 					{#each accSlots as ms (ms.id)}
 						{@render slotCard(ms, 1)}
 					{/each}
